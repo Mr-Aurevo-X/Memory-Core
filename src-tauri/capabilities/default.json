@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Memory Core windows: core IPC, frameless chrome and window drag. Tray, shortcut and autostart live in Rust: no plugin permission for the webviews.",
+  "windows": [
+    "full",
+    "compact"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging"
+  ]
+}

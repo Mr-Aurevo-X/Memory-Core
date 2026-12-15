@@ -1,0 +1,8 @@
+{
+  "frames": {
+    "idle": ["....A....", "....D....", ".BBBBBBB.", ".BEBBBEB.", ".BBBBBBB.", ".BBAAABB.", "..BBBBB..", "..D...D.."],
+    "blink": ["....A....", "....D....", ".BBBBBBB.", ".BBBBBBB.", ".BBBBBBB.", ".BBAAABB.", "..BBBBB..", "..D...D.."],
+    "hop": ["....A....", "....D....", ".BBBBBBB.", ".BEBBBEB.", ".BBBBBBB.", ".BBAAABB.", "..BBBBB..", ".D.....D."]
+  },
+  "palette": { "B": "#5fd4ff", "E": "#e8fbff", "A": "#2a7fff", "D": "#2f8fc4" }
+}

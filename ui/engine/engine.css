@@ -1,0 +1,9 @@
+/* Neural Core engine: label layer laid over the canvas (created by engine.js). */
+.mc-labels { position:absolute; pointer-events:none; overflow:hidden; }
+.mc-lbl { position:absolute; transform:translate(-50%,-140%); white-space:nowrap; font-size:11px; letter-spacing:.04em;
+  padding:1px 6px; border:1px solid currentColor; background:rgba(3,8,14,.7); color:#dff7ff; border-radius:2px;
+  font-family:"JetBrains Mono","Cascadia Code",Consolas,monospace; text-shadow:0 0 6px currentColor; transition:opacity .4s; }
+.mc-lbl.mc-static { font-size:10px; opacity:.7; border-color:transparent; background:none; }
+.mc-lbl.mc-group { font-size:10px; letter-spacing:.22em; text-transform:uppercase; color:#7fb5d8; border-color:transparent; background:none; opacity:.8; }
+.mc-lbl.mc-hl { font-size:12px; box-shadow:0 0 12px currentColor; }
+.mc-lbl.mc-hover { font-size:11px; opacity:.95; background:rgba(3,8,14,.82); }

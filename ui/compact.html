@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-preset="void-glow">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Core (compact)</title>
+<link rel="stylesheet" href="vendor/voidglow/fonts/fonts.css">
+<link rel="stylesheet" href="engine/engine.css">
+<link rel="stylesheet" href="compact.css">
+</head>
+<body>
+<main class="mc-cmap" id="map" aria-label="Memory map (drag to move, double-click: full mode)">
+  <canvas id="gl"></canvas>
+</main>
+<div class="mc-cbar" role="toolbar" aria-label="Compact mode">
+  <span id="brain" class="mc-cdot is-off" role="status" title="brain offline"></span>
+  <button type="button" class="mc-cbtn" id="btnProjects" aria-expanded="false" aria-controls="projects">Projects</button>
+  <button type="button" class="mc-cbtn" id="btnFull" title="Full mode (double-click the map)">Full</button>
+</div>
+<div class="mc-cpop" id="projects" role="group" aria-label="Projects shown in compact mode" hidden></div>
+<script src="web-shim.js"></script>
+<script type="module" src="compact.js"></script>
+</body>
+</html>

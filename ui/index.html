@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-preset="void-glow">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Core</title>
+<link rel="stylesheet" href="vendor/voidglow/fonts/fonts.css">
+<link rel="stylesheet" href="vendor/voidglow/components/tool-chrome.css">
+<link rel="stylesheet" href="engine/engine.css">
+<link rel="stylesheet" href="full.css">
+</head>
+<body class="theme-void-glow frameless">
+<header class="tool-titlebar" data-tauri-drag-region>
+  <div class="tool-title" data-tauri-drag-region>Memory Core <em data-tauri-drag-region>verification</em></div>
+  <div class="mc-top" role="toolbar" aria-label="Actions">
+    <span id="brainState" class="mc-brain is-off" role="status"><i aria-hidden="true"></i><span id="brainText">brain offline</span></span>
+    <button type="button" class="mc-btn" id="btnHooks" disabled>Hooks…</button>
+    <button type="button" class="mc-btn" id="btnBackfill">Re-run catch-up</button>
+    <button type="button" class="mc-btn" id="btnCompact" title="Or double-click the map background">Compact mode</button>
+  </div>
+  <div class="win-controls text" role="group" aria-label="Window">
+    <button type="button" class="win-btn" id="winMin" title="Minimize" aria-label="Minimize">min</button>
+    <button type="button" class="win-btn" id="winMax" title="Maximize" aria-label="Maximize">max</button>
+    <button type="button" class="win-btn win-close" id="winClose" title="Close" aria-label="Close">close</button>
+  </div>
+</header>
+
+<main class="shell mc-shell">
+  <section class="mc-map" id="mapSection" aria-label="Overview: code tree, Claude, memory spine (double-click the background: compact mode)">
+    <canvas id="gl"></canvas>
+    <div class="mc-mapbar">
+      <button type="button" class="mc-btn is-accent" id="btnOverview" title="Or press Esc (with no selection)" hidden>← Overview</button>
+      <span id="mapStats">loading…</span>
+      <label class="mc-check" id="labelsAllWrap" hidden><input type="checkbox" id="labelsAll"> all labels</label>
+      <button type="button" class="mc-btn" id="btnRecenter" title="Or press Esc">Recenter</button>
+    </div>
+    <button type="button" class="mc-side-toggle" id="btnSide" title="Close the side panel (P key)" aria-controls="sidePanel" aria-expanded="true">›</button>
+    <p class="mc-maphint" id="mapHint"><span id="mapHintText">The spine is the AI's memory: each vertebra holds one project's memories. Click a vertebra to open its galaxy.</span> <button type="button" class="mc-btn mc-empty-add" id="btnEmptyAdd" hidden>Add a code folder</button></p>
+  </section>
+
+  <aside class="mc-panel" id="sidePanel" aria-label="Panel">
+    <div class="mc-search">
+      <input type="search" id="search" placeholder="Search: name, description, content" autocomplete="off" spellcheck="false" aria-label="Search">
+    </div>
+    <div class="mc-filters">
+      <div class="mc-chips" id="typeFilters" aria-label="Filter by type"></div>
+      <div class="mc-chips" id="projectFilters" aria-label="Filter by project"></div>
+    </div>
+    <div class="mc-results" id="results" hidden></div>
+
+    <div class="mc-tabs" role="tablist" aria-label="Panel">
+      <button type="button" class="mc-tab is-on" role="tab" id="tabCard" data-tab="card" aria-selected="true" aria-controls="paneCard">Card</button>
+      <button type="button" class="mc-tab" role="tab" id="tabJournal" data-tab="journal" aria-selected="false" aria-controls="paneJournal">Journal</button>
+      <button type="button" class="mc-tab" role="tab" id="tabHealth" data-tab="health" aria-selected="false" aria-controls="paneHealth">Health <span class="mc-badge" id="healthBadge" hidden>0</span></button>
+      <button type="button" class="mc-tab" role="tab" id="tabSettings" data-tab="settings" aria-selected="false" aria-controls="paneSettings">Settings</button>
+    </div>
+
+    <section class="mc-card" id="paneCard" role="tabpanel" aria-labelledby="tabCard">
+      <div id="card" aria-live="polite"></div>
+    </section>
+
+    <section class="mc-journal" id="paneJournal" role="tabpanel" aria-labelledby="tabJournal" hidden>
+      <h2>Journal <small>last 50 events</small></h2>
+      <ol id="journal"></ol>
+    </section>
+
+    <section class="mc-health" id="paneHealth" role="tabpanel" aria-labelledby="tabHealth" hidden>
+      <div id="health"></div>
+    </section>
+
+    <section class="mc-settings" id="paneSettings" role="tabpanel" aria-labelledby="tabSettings" hidden>
+      <h2>Code folders</h2>
+      <p class="mc-hint">Folders whose files grow the brain. Paste a path and press Add.</p>
+      <ul class="mc-roots" id="setRoots"></ul>
+      <form class="mc-set-form" id="rootForm">
+        <input type="text" id="rootInput" placeholder="Path to a code folder" aria-label="Code folder path" autocomplete="off" spellcheck="false">
+        <button type="submit" class="mc-btn" id="btnRootAdd">Add</button>
+      </form>
+      <div class="mc-set-notes" id="rootNotes" role="status"></div>
+      <h2>Mascot</h2>
+      <p class="mc-hint">Drawn at the base of the brain. A custom file is a png, gif, svg, webp or json sprite, 2 MB at most.</p>
+      <select class="mc-select" id="mascotSelect" aria-label="Mascot"></select>
+      <form class="mc-set-form" id="mascotForm" hidden>
+        <input type="text" id="mascotPath" placeholder="Path to the mascot file" aria-label="Mascot file path" autocomplete="off" spellcheck="false">
+        <button type="submit" class="mc-btn" id="btnMascotApply">Apply</button>
+      </form>
+      <p class="mc-set-error" id="mascotError" role="alert" hidden></p>
+      <h2>Map panels</h2>
+      <p class="mc-hint">Uncheck to hide. Drag a panel by its title bar and fold it with ▾.</p>
+      <div class="mc-set-list" id="setPanels"></div>
+      <button type="button" class="mc-btn" id="btnHudReset">Reset to default layout</button>
+      <h2>Memories shown</h2>
+      <p class="mc-hint">Anything unchecked disappears from the map and the results, and stays hidden at the next launch.</p>
+      <h3>Types</h3>
+      <div class="mc-set-list" id="setTypes"></div>
+      <h3>Projects</h3>
+      <div class="mc-set-list" id="setProjects"></div>
+      <button type="button" class="mc-btn" id="btnShowAll">Show all</button>
+    </section>
+  </aside>
+</main>
+
+<div class="mc-modal" id="modal" hidden>
+  <div class="mc-modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"></h2>
+    <div id="modalBody"></div>
+    <div class="mc-modal-actions">
+      <button type="button" class="mc-btn" id="modalCancel">Cancel</button>
+      <button type="button" class="mc-btn is-accent" id="modalOk">Confirm</button>
+    </div>
+  </div>
+</div>
+<div class="mc-toast" id="toast" role="status" hidden></div>
+
+<script src="web-shim.js"></script>
+<script type="module" src="full.js"></script>
+</body>
+</html>

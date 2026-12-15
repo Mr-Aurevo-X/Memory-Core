@@ -1,0 +1,9 @@
+{"type":"custom-title","sessionId":"sess-1","customTitle":"Test title"}
+{"type":"user","sessionId":"sess-1","timestamp":"2026-12-15T01:00:00.000Z","message":{"role":"user","content":"SECRET-CANARY-42 please read things"}}
+{"type":"assistant","sessionId":"sess-1","timestamp":"2026-12-15T01:00:01.500Z","message":{"content":[{"type":"text","text":"ok"},{"type":"tool_use","id":"toolu_r1","name":"Read","input":{"file_path":"@@PROJ@@/C--Projects/memory/a.md"}}]}}
+{oops
+{"type":"user","sessionId":"sess-1","timestamp":"2026-12-15T01:00:02.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_r1","content":"SECRET-CANARY-42 file body"}]}}
+{"type":"assistant","sessionId":"sess-1","timestamp":"2026-12-15T01:00:03.000Z","message":{"content":[{"type":"tool_use","id":"toolu_r2","name":"Read","input":{"file_path":"@@PROJ@@/C--Projects/memory/b.md"}},{"type":"tool_use","id":"toolu_r3","name":"Read","input":{"file_path":"C:/elsewhere/notes.md"}}]}}
+{"type":"assistant","sessionId":"sess-1","timestamp":"2026-12-15T01:00:04.000Z","message":{"content":[{"type":"tool_use","id":"toolu_w1","name":"Edit","input":{"file_path":"@@PROJ@@/C--Projects/memory/a.md","old_string":"x","new_string":"y"}}]}}
+{"type":"attachment","sessionId":"sess-1","timestamp":"2026-12-15T01:00:05.000Z","attachment":{"type":"nested_memory","path":"C:\\Projects\\CLAUDE.md","content":{"x":"y"},"displayPath":"CLAUDE.md"}}
+{"type":"attachment","sessionId":"sess-1","timestamp":"2026-12-15T01:00:06.000Z","attachment":{"type":"other","path":"C:\\Projects\\x.md"}}

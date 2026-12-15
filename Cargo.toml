@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["crates/memcore-core", "crates/memcore-hook", "src-tauri"]
+
+[workspace.package]
+authors = ["Mr-Aurevo-X"]
+edition = "2021"
+version = "0.2.0"
+publish = false
