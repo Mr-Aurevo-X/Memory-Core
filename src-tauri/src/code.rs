@@ -89,9 +89,9 @@ pub fn vet_roots(kept: Vec<PathBuf>, saved: &[String], drive_is_local: impl Fn(c
 }
 
 /// `\\server\share`, `//server/share`, `\\?\UNC\...` and other `\\`-prefixed paths (a verbatim disk
-/// path was already stripped): never a local drive.
+/// path was already stripped): never a local drive. On Unix, `//server/share` likewise.
 fn is_network_share(s: &str) -> bool {
-    cfg!(windows) && (s.starts_with(r"\\") || s.starts_with("//"))
+    s.starts_with("//") || (cfg!(windows) && s.starts_with(r"\\"))
 }
 
 fn key_of(p: &Path) -> String {
@@ -688,7 +688,8 @@ mod tests {
 
     #[test]
     fn drive_root_is_refused_as_code_root() {
-        for r in [r"C:\", r"D:/", r"E:\"] {
+        let roots: &[&str] = if cfg!(windows) { &[r"C:\", r"D:/", r"E:\"] } else { &["/"] };
+        for &r in roots {
             let e = check_root(Path::new(r), |_| true).unwrap_err();
             assert!(e.contains("drive root"), "{r}: {e}");
         }

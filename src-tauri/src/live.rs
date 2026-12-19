@@ -58,6 +58,19 @@ fn env_path(key: &str) -> Option<PathBuf> {
     std::env::var_os(key).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
+/// Windows: `%LOCALAPPDATA%\MemoryCore`. Elsewhere: `$XDG_DATA_HOME/MemoryCore`, by default
+/// `~/.local/share/MemoryCore`.
+fn default_data_dir(home: &Path) -> PathBuf {
+    if cfg!(windows) {
+        env_path("LOCALAPPDATA").unwrap_or_else(|| home.join("AppData").join("Local")).join("MemoryCore")
+    } else {
+        env_path("XDG_DATA_HOME")
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| home.join(".local").join("share"))
+            .join("MemoryCore")
+    }
+}
+
 const HOOK_EXE_NAME: &str = if cfg!(windows) { "memcore-hook.exe" } else { "memcore-hook" };
 
 /// Where the relay binary lives: next to the app exe (dev/target layout), else in the Tauri
@@ -85,9 +98,7 @@ impl Paths {
     pub fn from_env() -> Paths {
         let home = env_path("USERPROFILE").or_else(|| env_path("HOME")).unwrap_or_default();
         let claude = home.join(".claude");
-        let data = env_path("MEMCORE_DATA").unwrap_or_else(|| {
-            env_path("LOCALAPPDATA").unwrap_or_else(|| home.join("AppData").join("Local")).join("MemoryCore")
-        });
+        let data = env_path("MEMCORE_DATA").unwrap_or_else(|| default_data_dir(&home));
         let hook_exe = resolve_hook_exe(
             std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).as_deref(),
             None,
@@ -558,9 +569,10 @@ pub fn drive_is_local(d: char) -> bool {
     matches!(t, DRIVE_FIXED | DRIVE_REMOVABLE)
 }
 
+/// Unix: there are no drive letters; `is_local_disk` asks about `/` for any absolute path.
 #[cfg(not(windows))]
-pub fn drive_is_local(_d: char) -> bool {
-    false
+pub fn drive_is_local(d: char) -> bool {
+    d == '/'
 }
 
 /// "Missing paths" check: `None` (not checked) for anything that is not a plain path on a
@@ -1697,7 +1709,9 @@ mod tests {
         let (live, rec) = new_live(paths);
         let port = start_receiver(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)), live.clone()).unwrap();
 
-        let body = br#"{"hook_event_name":"InstructionsLoaded","session_id":"s9","file_path":"C:\\x\\CLAUDE.md","load_reason":"session_start"}"#;
+        let md = if cfg!(windows) { r"C:\\x\\CLAUDE.md" } else { "/x/CLAUDE.md" };
+        let body = format!(r#"{{"hook_event_name":"InstructionsLoaded","session_id":"s9","file_path":"{md}","load_reason":"session_start"}}"#);
+        let body = body.as_bytes();
         let r = raw_post(port, "POST /hook", body);
         assert!(r.starts_with("HTTP/1.1 204"), "{r}");
         assert_eq!(live.lock().journal.events().len(), 1);
@@ -1961,6 +1975,16 @@ mod tests {
         assert_eq!(health_path_exists(Path::new(r"\\server\share\f.md"), all_local), None);
         assert_eq!(health_path_exists(Path::new(r"\\?\UNC\server\share\f.md"), all_local), None);
         assert_eq!(health_path_exists(Path::new(r"Z:\mapped\f.md"), |d| d != 'Z'), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_root_is_local_and_data_dir_is_xdg() {
+        assert!(drive_is_local('/'));
+        assert!(!drive_is_local('C'));
+        let home = Path::new("/home/me");
+        let d = default_data_dir(home);
+        assert!(d.ends_with("MemoryCore") && !d.to_string_lossy().contains("AppData"), "{d:?}");
     }
 
     #[cfg(windows)]

@@ -346,7 +346,41 @@ pub fn keep_click_through(stored: bool, tray_ok: bool, shortcut_ok: bool) -> boo
     stored && tray_ok && shortcut_ok
 }
 
+/// Linux: the tray goes through libayatana-appindicator3 (or libappindicator3), loaded at run time;
+/// without it Tauri panics. Probe it first so a missing library only costs the icon.
+#[cfg(target_os = "linux")]
+fn tray_library_available() -> bool {
+    use std::ffi::{c_char, c_int, c_void, CString};
+    extern "C" {
+        fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
+        fn dlclose(handle: *mut c_void) -> c_int;
+    }
+    const RTLD_LAZY: c_int = 1;
+    ["libayatana-appindicator3.so.1", "libappindicator3.so.1", "libayatana-appindicator3.so", "libappindicator3.so"]
+        .iter()
+        .any(|name| {
+            let c = CString::new(*name).expect("no NUL");
+            // SAFETY: `c` is a valid NUL-terminated string; the handle is closed right away.
+            let h = unsafe { dlopen(c.as_ptr(), RTLD_LAZY) };
+            if h.is_null() {
+                return false;
+            }
+            unsafe { dlclose(h) };
+            true
+        })
+}
+
+#[cfg(not(target_os = "linux"))]
+fn tray_library_available() -> bool {
+    true
+}
+
 fn build_tray(app: &AppHandle, click_through: bool, autostart: bool) -> tauri::Result<TrayItems> {
+    if !tray_library_available() {
+        return Err(tauri::Error::from(std::io::Error::other(
+            "libayatana-appindicator3 not found (install it for the tray icon)",
+        )));
+    }
     let show = MenuItem::with_id(app, "show", "Show / Hide", true, None::<&str>)?;
     let mode = MenuItem::with_id(app, "mode", mode_item_text(current_mode(app)), true, None::<&str>)?;
     let click = CheckMenuItem::with_id(app, "click_through", "Click-through", true, click_through, None::<&str>)?;

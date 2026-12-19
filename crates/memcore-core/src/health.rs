@@ -41,14 +41,24 @@ pub struct HealthReport {
     pub not_recalled_active: bool,
 }
 
+/// `X:\...` everywhere; on Unix also `/a/b...` (two segments at least, so a slash command such as
+/// `/loop` is not taken for a path).
 fn path_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r#"[A-Za-z]:\\[^\s<>"|?*`»\]]+"#).unwrap())
+    RE.get_or_init(|| {
+        let re = if cfg!(unix) {
+            r#"(?:[A-Za-z]:\\|/[^\s/<>"|?*`»\]]+/)[^\s<>"|?*`»\]]+"#
+        } else {
+            r#"[A-Za-z]:\\[^\s<>"|?*`»\]]+"#
+        };
+        Regex::new(re).unwrap()
+    })
 }
 
 fn starts_with_drive(s: &str) -> bool {
     let b = s.as_bytes();
-    b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\'
+    let drive = b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
+    drive || (cfg!(unix) && b.len() > 3 && b[0] == b'/' && b[1] != b'/')
 }
 
 fn is_abbreviated(s: &str) -> bool {
@@ -70,8 +80,14 @@ fn push_unique(out: &mut Vec<PathBuf>, t: &str) {
 fn bare_paths(text: &str, out: &mut Vec<PathBuf>) {
     const TRIM: [char; 8] = ['.', ',', ';', ':', ')', '\u{bb}', '"', '\''];
     for m in path_re().find_iter(text) {
-        // The drive letter must not be the tail of a longer word.
-        if text[..m.start()].chars().next_back().is_some_and(|c| c.is_alphanumeric()) {
+        // The drive letter must not be the tail of a longer word; a Unix path must not be the tail
+        // of a URL (`https://host/a/b`), a relative path (`./a/b`, `~/a/b`) or a word (`and/or/not`).
+        let unix = m.as_str().starts_with('/');
+        if text[..m.start()]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_alphanumeric() || (unix && matches!(c, ':' | '/' | '.' | '~' | '-' | '_')))
+        {
             continue;
         }
         let raw = m.as_str();
@@ -80,7 +96,7 @@ fn bare_paths(text: &str, out: &mut Vec<PathBuf>) {
         }
         let t = raw.trim_end_matches(TRIM);
         let sentence_end = t.len() != raw.len();
-        let last = t.rsplit('\\').next().unwrap_or("");
+        let last = t.rsplit(['\\', '/']).next().unwrap_or("");
         let cut_at_space = text[m.end()..].strip_prefix(' ').is_some_and(|r| r.chars().next().is_some_and(|c| !c.is_whitespace()));
         if !sentence_end && cut_at_space && !last.contains('.') {
             continue;
@@ -120,8 +136,12 @@ pub fn local_paths_in(body: &str) -> Vec<PathBuf> {
 }
 
 /// True for a plain `X:\...` path whose drive is local. UNC and verbatim paths are rejected.
+/// On Unix an absolute `/...` path (not `//...`) counts as the drive `/`: `drive_is_local('/')` decides.
 pub fn is_local_disk(p: &Path, drive_is_local: impl Fn(char) -> bool) -> bool {
     let s = p.to_string_lossy();
+    if cfg!(unix) && s.starts_with('/') {
+        return !s.starts_with("//") && drive_is_local('/');
+    }
     let mut it = s.chars();
     let (Some(d), Some(':')) = (it.next(), it.next()) else {
         return false;
@@ -398,6 +418,26 @@ mod tests {
         assert!(v.contains(&PathBuf::from("G:\\q")));
         assert!(!v.iter().any(|p| p.to_string_lossy().starts_with("E:")));
         assert!(!v.iter().any(|p| p.to_string_lossy().contains("server")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_paths_are_found_in_text() {
+        let body = "Code in /home/me/app/src/main.rs, see `/home/me/My Projects/x.md`.\n\
+                    Not paths: /loop, https://example.com/a/b, ./rel/x, ~/a/b, and/or/not.";
+        assert_eq!(
+            local_paths_in(body),
+            vec![PathBuf::from("/home/me/app/src/main.rs"), PathBuf::from("/home/me/My Projects/x.md")]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unix_absolute_paths_ask_about_root() {
+        assert!(is_local_disk(Path::new("/home/me/code"), |d| d == '/'));
+        assert!(!is_local_disk(Path::new("/home/me/code"), |_| false));
+        assert!(!is_local_disk(Path::new("//server/share"), |_| true));
+        assert!(!is_local_disk(Path::new("home/me"), |_| true));
     }
 
     #[test]

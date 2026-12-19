@@ -819,6 +819,9 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
+    const DRIVE_ROOT: &str = if cfg!(windows) { r"C:\" } else { "/" };
+    const SHARE: &str = if cfg!(windows) { r"\\server\share\code" } else { "//server/share/code" };
+
     #[test]
     fn may_open_only_memories_and_claude_md() {
         let tmp = tempfile::tempdir().unwrap();
@@ -1122,7 +1125,7 @@ mod tests {
         let missing = code_dir.path().join("missing").to_string_lossy().into_owned();
         let out = api::set_code_roots(
             &live,
-            vec![a.clone(), inner, r"C:\".into(), b.clone(), missing.clone(), r"\\server\share\code".into()],
+            vec![a.clone(), inner, DRIVE_ROOT.into(), b.clone(), missing.clone(), SHARE.into()],
         )
         .unwrap();
         assert_eq!(out.roots, vec![a.clone(), b.clone()]);
