@@ -26,7 +26,7 @@ It reads the memory layout of [Claude Code](https://docs.claude.com/en/docs/clau
 
 ## Requirements
 
-- Windows 10 or 11 (64-bit). There is no Linux or macOS build.
+- Windows 10 or 11 (64-bit), or Linux (see [Linux](#linux)). There is no macOS build.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), whose memory Memory Core shows.
 - Microsoft Edge WebView2 Runtime (already installed on Windows 11 and on up-to-date Windows 10).
 - To build: [Rust](https://rustup.rs/) (stable, MSVC toolchain), the Tauri CLI v2
@@ -51,6 +51,44 @@ The result:
   in `%LOCALAPPDATA%\Memory Core\`). It is not code-signed, so Windows SmartScreen may ask for confirmation.
 
 For development: `cargo tauri dev`.
+
+## Linux
+
+Memory Core builds and runs on Linux (tested on Arch/CachyOS, Wayland). Everything above applies, with these
+differences:
+
+- **Dependencies.** WebKitGTK 4.1 and GTK 3; `libayatana-appindicator` for the tray icon (without it Memory
+  Core runs without an icon: use **Ctrl+Alt+M** or the browser mode).
+
+  ```bash
+  # Arch / CachyOS / Manjaro
+  sudo pacman -S --needed webkit2gtk-4.1 gtk3 libayatana-appindicator base-devel
+  # Debian / Ubuntu
+  sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev build-essential
+  # Fedora
+  sudo dnf install webkit2gtk4.1-devel gtk3-devel libayatana-appindicator-gtk3-devel librsvg2-devel
+  ```
+
+- **Build.** The same commands; `cargo tauri build` makes `.deb`, `.rpm` and `.AppImage` packages in
+  `target/release/bundle/`. The app alone is `target/release/memory-core`, with `target/release/memcore-hook`
+  next to it.
+
+  ```bash
+  cargo build --release -p memcore-hook
+  cargo build --release -p memory-core      # or: cargo tauri build, for the packages
+  ./target/release/memory-core              # app
+  ./target/release/memory-core --browser    # browser mode
+  ```
+
+- **Data folder.** `$XDG_DATA_HOME/MemoryCore/`, by default `~/.local/share/MemoryCore/` (in place of
+  `%LOCALAPPDATA%\MemoryCore\`).
+- **Hooks.** Install them from a stable location (a `.deb`/`.rpm` install, or the build folder). An AppImage is
+  mounted at a new path on every launch, so its hooks show as **Repair hooks** each time.
+- **Code folders.** Any absolute folder except `/`; `//server/share` paths are refused. The `roots` command
+  prints its result and exit code normally in any terminal.
+- **Launch at startup** adds a `.desktop` entry in `~/.config/autostart/`.
+- **Wayland.** The global shortcut and the always-on-top corner view depend on the compositor; if the shortcut
+  is refused, the log says so and the tray icon still works.
 
 ## Choose how to run it
 
@@ -206,7 +244,7 @@ Files **read**:
 
 Files **written**:
 
-- `%LOCALAPPDATA%\MemoryCore\`: `settings.json`, `events.jsonl` (event log), `backups\`, `backfill.done`;
+- `%LOCALAPPDATA%\MemoryCore\` (Linux: `~/.local/share/MemoryCore/`): `settings.json`, `events.jsonl` (event log), `backups\`, `backfill.done`;
 - `~/.claude/settings.json`: only when you install, repair or remove the hooks, always after a backup.
 
 Your memories, your code and `CLAUDE.md` files are never modified.
@@ -216,8 +254,9 @@ Your memories, your code and `CLAUDE.md` files are never modified.
 1. Remove the hooks: **Remove hooks** button (or **Repair hooks** first if that is what it shows), or the tray
    menu (a backup is made first).
 2. Untick **Launch at startup** in the tray menu, so no startup entry points to a removed program.
-3. Uninstall Memory Core from Windows Settings, Apps.
-4. Optional: delete `%LOCALAPPDATA%\MemoryCore\` (settings, event log, backups).
+3. Uninstall Memory Core from Windows Settings, Apps (Linux: remove the package, or delete the build folder).
+4. Optional: delete `%LOCALAPPDATA%\MemoryCore\` (Linux: `~/.local/share/MemoryCore/`): settings, event log,
+   backups.
 
 ## Development
 
